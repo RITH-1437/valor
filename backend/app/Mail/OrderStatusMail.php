@@ -34,6 +34,10 @@ class OrderStatusMail extends Mailable
             default => '#6B7280',
         };
 
+        $safeName = e($this->name);
+        $safeOrderNumber = e($this->orderNumber);
+        $safeStatus = e($this->status);
+
         return new Content(
             htmlString: <<<HTML
             <!DOCTYPE html>
@@ -48,11 +52,11 @@ class OrderStatusMail extends Mailable
             </td></tr>
             <tr><td style="padding:40px;">
             <h2 style="color:#FFFFFF;font-size:22px;font-weight:700;margin:0 0 20px 0;">Order Update</h2>
-            <p style="color:#6B7280;font-size:14px;line-height:1.6;">Hi {$this->name},</p>
-            <p style="color:#6B7280;font-size:14px;line-height:1.6;">Your order <strong style="color:#FFFFFF;">#{$this->orderNumber}</strong> status has been updated.</p>
+            <p style="color:#6B7280;font-size:14px;line-height:1.6;">Hi {$safeName},</p>
+            <p style="color:#6B7280;font-size:14px;line-height:1.6;">Your order <strong style="color:#FFFFFF;">#{$safeOrderNumber}</strong> status has been updated.</p>
             <div style="background-color:#111111;border-radius:12px;padding:20px;margin:20px 0;text-align:center;">
             <p style="color:#6B7280;font-size:12px;margin:0 0 8px 0;text-transform:uppercase;letter-spacing:2px;">Current Status</p>
-            <p style="color:{$statusColor};font-size:24px;font-weight:800;margin:0;text-transform:uppercase;">{$this->status}</p>
+            <p style="color:{$statusColor};font-size:24px;font-weight:800;margin:0;text-transform:uppercase;">{$safeStatus}</p>
             </div>
             <p style="color:#6B7280;font-size:14px;line-height:1.6;">Thank you for shopping with VALOR.</p>
             </td></tr>

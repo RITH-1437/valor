@@ -1,12 +1,25 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:valor/app/constants/app_colors.dart';
+import 'package:valor/app/theme/app_theme.dart';
+import 'package:valor/shared/widgets/valor_logo.dart';
 
 void main() {
-  
+  test('AppTheme defines dark and light fashion themes', () {
+    expect(AppTheme.fashionTheme.brightness, Brightness.dark);
+    expect(AppTheme.lightFashionTheme.brightness, Brightness.light);
+    expect(AppColors.secondary, AppTheme.gold);
+  });
+
+  testWidgets('ValorLogo renders inside MaterialApp', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: ValorLogo(size: 48),
+        ),
+      ),
+    );
+
+    expect(find.byType(ValorLogo), findsOneWidget);
+  });
 }

@@ -28,6 +28,11 @@ class PaymentSuccessMail extends Mailable
     {
         $statusColor = $this->status === 'paid' ? '#10B981' : '#EF4444';
         $statusText = $this->status === 'paid' ? 'Payment Successful' : 'Payment Failed';
+        $statusIcon = $this->status === 'paid' ? '✓' : '✗';
+        $formattedAmount = number_format($this->amount, 2);
+        $safeName = e($this->name);
+        $safeOrderNumber = e($this->orderNumber);
+        $safeStatus = e($this->status);
 
         return new Content(
             htmlString: <<<HTML
@@ -44,16 +49,16 @@ class PaymentSuccessMail extends Mailable
             <tr><td style="padding:40px;">
             <div style="text-align:center;margin-bottom:24px;">
             <div style="width:60px;height:60px;border-radius:50%;background-color:{$statusColor}20;display:inline-flex;align-items:center;justify-content:center;margin-bottom:16px;">
-            <span style="font-size:28px;">{$this->status === 'paid' ? '✓' : '✗'}</span>
+            <span style="font-size:28px;">{$statusIcon}</span>
             </div>
             <h2 style="color:{$statusColor};font-size:20px;font-weight:700;margin:0;">{$statusText}</h2>
             </div>
-            <p style="color:#6B7280;font-size:14px;line-height:1.6;">Hi {$this->name},</p>
+            <p style="color:#6B7280;font-size:14px;line-height:1.6;">Hi {$safeName},</p>
             <div style="background-color:#111111;border-radius:12px;padding:20px;margin:20px 0;">
             <table width="100%" cellpadding="0" cellspacing="0">
-            <tr><td style="color:#6B7280;font-size:13px;padding:8px 0;">Order Number</td><td style="color:#FFFFFF;font-size:13px;font-weight:600;text-align:right;padding:8px 0;">#{$this->orderNumber}</td></tr>
-            <tr><td style="color:#6B7280;font-size:13px;padding:8px 0;border-top:1px solid #374151;">Amount</td><td style="color:#D4AF37;font-size:16px;font-weight:700;text-align:right;padding:8px 0;border-top:1px solid #374151;">\${number_format($this->amount, 2)}</td></tr>
-            <tr><td style="color:#6B7280;font-size:13px;padding:8px 0;border-top:1px solid #374151;">Status</td><td style="color:{$statusColor};font-size:13px;font-weight:600;text-align:right;padding:8px 0;border-top:1px solid #374151;">{$this->status}</td></tr>
+            <tr><td style="color:#6B7280;font-size:13px;padding:8px 0;">Order Number</td><td style="color:#FFFFFF;font-size:13px;font-weight:600;text-align:right;padding:8px 0;">#{$safeOrderNumber}</td></tr>
+            <tr><td style="color:#6B7280;font-size:13px;padding:8px 0;border-top:1px solid #374151;">Amount</td><td style="color:#D4AF37;font-size:16px;font-weight:700;text-align:right;padding:8px 0;border-top:1px solid #374151;">\${$formattedAmount}</td></tr>
+            <tr><td style="color:#6B7280;font-size:13px;padding:8px 0;border-top:1px solid #374151;">Status</td><td style="color:{$statusColor};font-size:13px;font-weight:600;text-align:right;padding:8px 0;border-top:1px solid #374151;">{$safeStatus}</td></tr>
             </table>
             </div>
             </td></tr>

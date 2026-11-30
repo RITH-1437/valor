@@ -65,7 +65,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/orders', [OrderController::class, 'index']);
     Route::post('/orders', [OrderController::class, 'store'])->middleware('throttle:5,1');
     Route::get('/orders/{order}', [OrderController::class, 'show']);
-    Route::put('/orders/{order}/status', [OrderController::class, 'updateStatus']);
+    Route::put('/orders/{order}/status', [OrderController::class, 'updateStatus'])->middleware('admin');
 
     // Addresses
     Route::get('/addresses', [AddressController::class, 'index']);
@@ -79,11 +79,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/reviews/{review}', [ReviewController::class, 'update']);
     Route::delete('/reviews/{review}', [ReviewController::class, 'destroy']);
 
-    // Product Images (manage)
-    Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
-    Route::put('/product-images/{image}', [ProductImageController::class, 'update']);
-    Route::delete('/product-images/{image}', [ProductImageController::class, 'destroy']);
-    Route::put('/products/{product}/images/reorder', [ProductImageController::class, 'reorder']);
+    // Product Images (manage - admin only)
+    Route::middleware('admin')->group(function () {
+        Route::post('/products/{product}/images', [ProductImageController::class, 'store']);
+        Route::put('/product-images/{image}', [ProductImageController::class, 'update']);
+        Route::delete('/product-images/{image}', [ProductImageController::class, 'destroy']);
+        Route::put('/products/{product}/images/reorder', [ProductImageController::class, 'reorder']);
+    });
 
     // AI Features
     Route::post('/ai/size-recommendation', [AIController::class, 'recommendSize'])->middleware('throttle:10,1');
@@ -94,7 +96,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/payments/{transaction}/verify', [PaymentController::class, 'verify']);
     Route::get('/payments/history', [PaymentController::class, 'history']);
     Route::get('/payments/{transaction}', [PaymentController::class, 'show']);
-    Route::get('/admin/payments/statistics', [PaymentController::class, 'statistics']);
+    Route::get('/admin/payments/statistics', [PaymentController::class, 'statistics'])->middleware('admin');
 
     // Notifications
     Route::get('/notifications', [NotificationController::class, 'index']);

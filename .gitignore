@@ -60,3 +60,10 @@ app.*.map.json
 *.pfx
 secrets/
 *.secret
+
+# Flutter generated / local machine files (never commit)
+android/local.properties
+ios/Flutter/Generated.xcconfig
+ios/Flutter/ephemeral/
+macos/Flutter/ephemeral/
+ios/.symlinks/
