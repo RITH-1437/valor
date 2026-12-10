@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\PaymentTransactionResource;
 use App\Models\Order;
 use App\Models\PaymentTransaction;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,6 +14,10 @@ use Illuminate\Support\Str;
 
 class PaymentController extends Controller
 {
+    public function __construct(
+        private NotificationService $notificationService,
+    ) {}
+
     public function create(Request $request): JsonResponse
     {
         $validated = $request->validate([
@@ -55,6 +60,21 @@ class PaymentController extends Controller
             return $transaction;
         });
 
+        if ($validated['provider'] === 'cod') {
+            $this->notificationService->orderStatusChanged(
+                $order->user_id,
+                $order->order_number,
+                'confirmed'
+            );
+
+            $this->notificationService->sendOrderEmail(
+                $request->user()->email,
+                $request->user()->name,
+                $order->order_number,
+                'confirmed'
+            );
+        }
+
         return response()->json([
             'success' => true,
             'message' => 'Payment initiated.',
@@ -80,6 +100,23 @@ class PaymentController extends Controller
                 ]);
                 $transaction->order->update(['status' => 'confirmed']);
             });
+
+            $order = $transaction->order;
+            $user = $transaction->user;
+
+            $this->notificationService->paymentSuccess(
+                $transaction->user_id,
+                $order->order_number,
+                (float) $transaction->amount
+            );
+
+            $this->notificationService->sendPaymentEmail(
+                $user->email,
+                $user->name,
+                $order->order_number,
+                (float) $transaction->amount,
+                'paid'
+            );
 
             return response()->json([
                 'success' => true,

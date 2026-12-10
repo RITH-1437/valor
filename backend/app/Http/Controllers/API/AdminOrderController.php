@@ -68,7 +68,16 @@ class AdminOrderController extends Controller
             'status' => 'required|string|in:pending,confirmed,processing,shipped,delivered,cancelled',
         ]);
 
-        $order->update(['status' => $validated['status']]);
+        $previousStatus = $order->status;
+        $newStatus = $validated['status'];
+
+        \DB::transaction(function () use ($order, $previousStatus, $newStatus) {
+            $order->update(['status' => $newStatus]);
+
+            if ($newStatus === 'cancelled' && $previousStatus !== 'cancelled') {
+                $order->restoreStock();
+            }
+        });
 
         $this->notificationService->orderStatusChanged(
             $order->user_id,
@@ -76,12 +85,14 @@ class AdminOrderController extends Controller
             $validated['status']
         );
 
-        $this->notificationService->sendOrderEmail(
-            $order->user->email,
-            $order->user->name,
-            $order->order_number,
-            $validated['status']
-        );
+        if ($order->user) {
+            $this->notificationService->sendOrderEmail(
+                $order->user->email,
+                $order->user->name,
+                $order->order_number,
+                $validated['status']
+            );
+        }
 
         return response()->json([
             'success' => true,

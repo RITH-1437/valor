@@ -7,12 +7,19 @@ use App\Http\Resources\OrderResource;
 use App\Models\CartItem;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
+use App\Services\NotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
+    public function __construct(
+        private NotificationService $notificationService,
+    ) {}
+
     public function index(Request $request): JsonResponse
     {
         $orders = Order::with('items.product.images')
@@ -49,54 +56,85 @@ class OrderController extends Controller
             ], 422);
         }
 
-        // Check stock
-        foreach ($cartItems as $item) {
-            if ($item->product->stock < $item->quantity) {
-                return response()->json([
-                    'success' => false,
-                    'message' => "Insufficient stock for {$item->product->name}.",
-                ], 422);
-            }
-        }
+        try {
+            $order = DB::transaction(function () use ($user, $cartItems, $validated) {
+                $products = Product::whereIn('id', $cartItems->pluck('product_id'))
+                    ->lockForUpdate()
+                    ->get()
+                    ->keyBy('id');
 
-        $subtotal = $cartItems->sum(function ($item) {
-            $price = $item->product->discount_price ?? $item->product->price;
-            return $price * $item->quantity;
-        });
-        $shipping = $subtotal > 200 ? 0 : 15;
-        $total = $subtotal + $shipping;
+                $subtotal = 0;
 
-        $order = DB::transaction(function () use ($user, $cartItems, $validated, $subtotal, $shipping, $total) {
-            $order = Order::create([
-                'user_id' => $user->id,
-                'order_number' => 'VAL-' . strtoupper(uniqid()),
-                'subtotal' => $subtotal,
-                'shipping_fee' => $shipping,
-                'total' => $total,
-                'status' => 'pending',
-                'payment_method' => $validated['payment_method'],
-                'shipping_address' => $validated['shipping_address'],
-            ]);
+                foreach ($cartItems as $item) {
+                    $product = $products->get($item->product_id);
+                    if (! $product) {
+                        throw ValidationException::withMessages([
+                            'cart' => ['A product in your cart is no longer available.'],
+                        ]);
+                    }
+                    if ($product->stock < $item->quantity) {
+                        throw ValidationException::withMessages([
+                            'stock' => ["Insufficient stock for {$product->name}."],
+                        ]);
+                    }
+                    $price = $product->discount_price ?? $product->price;
+                    $subtotal += $price * $item->quantity;
+                }
 
-            foreach ($cartItems as $item) {
-                $price = $item->product->discount_price ?? $item->product->price;
+                $shipping = $subtotal > 200 ? 0 : 15;
+                $total = $subtotal + $shipping;
 
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_id' => $item->product_id,
-                    'quantity' => $item->quantity,
-                    'price' => $price,
+                $order = Order::create([
+                    'user_id' => $user->id,
+                    'order_number' => 'VAL-' . strtoupper(uniqid()),
+                    'subtotal' => $subtotal,
+                    'shipping_fee' => $shipping,
+                    'total' => $total,
+                    'status' => 'pending',
+                    'payment_method' => $validated['payment_method'],
+                    'shipping_address' => $validated['shipping_address'],
                 ]);
 
-                $item->product->decrement('stock', $item->quantity);
-            }
+                foreach ($cartItems as $item) {
+                    $product = $products->get($item->product_id);
+                    $price = $product->discount_price ?? $product->price;
 
-            CartItem::where('user_id', $user->id)->delete();
+                    OrderItem::create([
+                        'order_id' => $order->id,
+                        'product_id' => $item->product_id,
+                        'quantity' => $item->quantity,
+                        'price' => $price,
+                    ]);
 
-            return $order;
-        });
+                    $product->decrement('stock', $item->quantity);
+                }
+
+                CartItem::where('user_id', $user->id)->delete();
+
+                return $order;
+            });
+        } catch (ValidationException $e) {
+            $message = collect($e->errors())->flatten()->first() ?? 'Order could not be placed.';
+            return response()->json([
+                'success' => false,
+                'message' => $message,
+            ], 422);
+        }
 
         $order->load('items.product.images');
+
+        $this->notificationService->orderCreated(
+            $order->user_id,
+            $order->order_number,
+            (float) $order->total
+        );
+
+        $this->notificationService->sendOrderEmail(
+            $order->user->email,
+            $order->user->name,
+            $order->order_number,
+            'pending'
+        );
 
         return response()->json([
             'success' => true,
@@ -128,7 +166,17 @@ class OrderController extends Controller
             'status' => 'required|string|in:pending,confirmed,processing,shipped,delivered,cancelled',
         ]);
 
-        $order->update(['status' => $validated['status']]);
+        $previousStatus = $order->status;
+        $newStatus = $validated['status'];
+
+        DB::transaction(function () use ($order, $previousStatus, $newStatus) {
+            $order->update(['status' => $newStatus]);
+
+            if ($newStatus === 'cancelled' && $previousStatus !== 'cancelled') {
+                $order->restoreStock();
+            }
+        });
+
         $order->load('items.product.images');
 
         return response()->json([

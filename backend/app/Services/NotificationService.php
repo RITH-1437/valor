@@ -5,10 +5,8 @@ namespace App\Services;
 use App\Models\Notification;
 use App\Models\User;
 use Illuminate\Support\Facades\Mail;
-use App\Mail\OrderCreatedMail;
 use App\Mail\OrderStatusMail;
 use App\Mail\PaymentSuccessMail;
-use App\Mail\PaymentFailedMail;
 use App\Mail\WelcomeMail;
 
 class NotificationService

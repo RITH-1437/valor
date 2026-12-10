@@ -39,6 +39,18 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    /**
+     * Return reserved stock to inventory, e.g. when an order is cancelled.
+     */
+    public function restoreStock(): void
+    {
+        $this->loadMissing('items');
+
+        foreach ($this->items as $item) {
+            Product::whereKey($item->product_id)->increment('stock', $item->quantity);
+        }
+    }
+
     public function getStatusLabelAttribute(): string
     {
         return match ($this->status) {
